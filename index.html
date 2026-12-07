@@ -114,6 +114,26 @@
 
     /* ── WRITTEN TEST ── */
     .mode-card.teal{border-left-color:#0d9488}.mode-card.teal h2{color:#0d9488}
+    .mode-card.purple{border-left-color:#7c3aed}.mode-card.purple h2{color:#7c3aed}
+    /* ── Progress screen ── */
+    .pg-card{background:var(--card);border-radius:14px;padding:16px;margin-bottom:12px;box-shadow:0 1px 4px rgba(0,0,0,.07)}
+    .pg-card h3{font-size:.95rem;color:var(--navy);margin-bottom:10px}
+    .pg-countdown{background:var(--navy);color:#fff;border-radius:14px;padding:16px;margin:8px 0 12px;text-align:center}
+    .pg-countdown b{font-size:1.8rem;display:block}
+    .pg-meter{height:12px;background:var(--border);border-radius:6px;overflow:hidden;display:flex;margin:6px 0 8px}
+    .pg-meter span{display:block;height:100%}
+    .pg-legend{display:flex;gap:12px;flex-wrap:wrap;font-size:.76rem;color:var(--gray)}
+    .pg-legend i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:4px;vertical-align:middle}
+    .pg-bars{display:flex;align-items:flex-end;gap:4px;height:90px;border-bottom:1px dashed var(--border);position:relative}
+    .pg-bars .pass-line{position:absolute;left:0;right:0;bottom:60%;border-top:1px dashed var(--amber)}
+    .pg-bar{flex:1;background:var(--green);border-radius:3px 3px 0 0;min-height:3px}
+    .pg-bar.fail{background:var(--fail)}
+    .pg-row{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid var(--border);font-size:.86rem}
+    .pg-row:last-child{border-bottom:none}
+    .pg-row .muted{color:var(--gray);white-space:nowrap}
+    .pg-empty{color:var(--gray);font-size:.86rem}
+    .pg-btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+    .pg-btns .btn{flex:1;min-width:140px}
     .wt-card{background:var(--card);border-radius:16px;padding:24px 20px;box-shadow:0 3px 14px rgba(0,0,0,.1);margin-bottom:14px;text-align:center;min-height:90px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px}
     .wt-sentence{font-size:1.1rem;font-weight:600;color:#111;line-height:1.6;display:none}
     .wt-sentence.visible{display:block}
@@ -152,8 +172,8 @@
   <!-- ════════════════════ HOME ════════════════════ -->
   <div id="screen-home" class="screen active">
     <div class="stats-row" style="margin-top:8px">
-      <div class="stat-box"><div class="stat-num">100</div><div class="stat-lbl">Questions</div></div>
       <div class="stat-box"><div class="stat-num" id="s-studied">0</div><div class="stat-lbl">Studied</div></div>
+      <div class="stat-box"><div class="stat-num" id="s-mastered">0</div><div class="stat-lbl">Mastered</div></div>
       <div class="stat-box"><div class="stat-num" id="s-tests">0</div><div class="stat-lbl">Tests</div></div>
       <div class="stat-box"><div class="stat-num" id="s-best">—</div><div class="stat-lbl">Best</div></div>
     </div>
@@ -172,7 +192,12 @@
       <h2>Written Test</h2>
       <p>Hear a sentence read aloud, then type it exactly. Practice the English writing portion of your naturalization interview.</p>
     </div>
-    <div class="ca-banner">📍 <strong>California answers pre-filled:</strong> Governor Gavin Newsom · Senators Alex Padilla &amp; Adam Schiff · Capital Sacramento</div>
+    <div class="mode-card purple" onclick="showProgress()">
+      <div class="icon">📈</div>
+      <h2>My Progress</h2>
+      <p>Test history, which questions you've mastered, your weak spots, and writing results. Saved on this device — back it up anytime.</p>
+    </div>
+    <div class="ca-banner">📍 <strong>California answers pre-filled:</strong> Governor Xavier Becerra (from Jan 4, 2027) · Senators Alex Padilla &amp; Adam Schiff · Capital Sacramento</div>
   </div>
 
   <!-- ════════════════════ TRAIN ════════════════════ -->
@@ -184,6 +209,7 @@
       <div class="chip" data-cat="American History" onclick="setFilter(this)">History (30)</div>
       <div class="chip" data-cat="Integrated Civics" onclick="setFilter(this)">Civics (13)</div>
       <div class="chip" id="chip-starred" data-cat="starred" onclick="setFilter(this)">⭐ Starred (0)</div>
+      <div class="chip" id="chip-weak" data-cat="weak" onclick="setFilter(this)">🎯 Weak (0)</div>
     </div>
     <button id="shuffle-chip" class="shuffle-btn" onclick="toggleShuffle()">🔀 Shuffle: Off</button>
     <div class="prog-row">
@@ -236,13 +262,21 @@
       <button class="btn btn-ghost" onclick="goHome()">🏠 Home</button>
       <button class="btn btn-red" onclick="startTest()">Try Again →</button>
     </div>
+    <button class="btn btn-outline" style="width:100%;margin-top:10px" onclick="showProgress()">📈 View My Progress</button>
+  </div>
+
+  <!-- ════════════════════ PROGRESS ════════════════════ -->
+  <div id="screen-progress" class="screen">
+    <button class="back-btn" onclick="goHome()">← Back</button>
+    <div id="pg-content"></div>
+    <input type="file" id="pg-import" accept="application/json,.json" style="display:none" onchange="importProgress(this)">
   </div>
 
   <!-- ════════════════════ WRITTEN TEST ════════════════════ -->
   <div id="screen-written" class="screen">
     <button class="back-btn" onclick="goHome()">← Back</button>
     <div class="prog-row">
-      <span id="wt-counter">Sentence 1 of 48</span>
+      <span id="wt-counter">Sentence 1</span>
       <span id="wt-cat" style="color:var(--gray);font-size:.8rem"></span>
     </div>
     <div class="prog-bar"><div class="prog-fill" id="wt-bar" style="background:#0d9488;width:2%"></div></div>
@@ -278,7 +312,7 @@
 // DATA — All 100 USCIS 2008 Civics Questions
 // d:[...] = 3 hard, plausible wrong answers for test mode
 // California-specific answers pre-filled.
-// Current officials as of January 2025.
+// Current officials checked for a January 7, 2027 interview (verified Dec 6, 2026).
 // ══════════════════════════════════════════════════
 const Q = [
   // ── American Government: Principles of American Democracy ──
@@ -474,9 +508,10 @@ const Q = [
           d:["Declare war on foreign nations","Print money","Make treaties with other countries"],
           cat:"American Government", sub:"System of Government"},
   {id:43, q:"Who is the Governor of your state now? (California)",
-          a:"Gavin Newsom",
-          all:["Gavin Newsom"],
-          d:["Jerry Brown","Arnold Schwarzenegger","Gray Davis"],
+          a:"Xavier Becerra",
+          all:["Xavier Becerra","Becerra"],
+          d:["Gavin Newsom","Jerry Brown","Steve Hilton"],
+          note:"Becerra won the Nov 2026 election and is sworn in Jan 4, 2027. If your interview is before that date, the answer is Gavin Newsom.",
           cat:"American Government", sub:"System of Government", ca:true, official:true},
   {id:44, q:"What is the capital of your state? (California)",
           a:"Sacramento", all:["Sacramento"],
@@ -493,9 +528,10 @@ const Q = [
           d:["Democratic","Independent","Libertarian"],
           cat:"American Government", sub:"System of Government", official:true},
   {id:47, q:"What is the name of the Speaker of the House of Representatives now?",
-          a:"Mike Johnson",
-          all:["Mike Johnson"],
-          d:["Nancy Pelosi","Kevin McCarthy","Paul Ryan"],
+          a:"Hakeem Jeffries",
+          all:["Hakeem Jeffries","Jeffries"],
+          d:["Mike Johnson","Nancy Pelosi","Kevin McCarthy"],
+          note:"Democrats won the House in Nov 2026 and nominated Jeffries; the House votes on Jan 3, 2027. Confirm the result after that vote. Before Jan 3, the answer is Mike Johnson.",
           cat:"American Government", sub:"System of Government", official:true},
 
   // ── American Government: Rights and Responsibilities ──
@@ -786,11 +822,53 @@ let stats = JSON.parse(localStorage.getItem('n400_stats')||'{"studied":0,"tests"
 function show(id){ document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active')); document.getElementById('screen-'+id).classList.add('active'); }
 function goHome(){ refreshStats(); show('home'); }
 function refreshStats(){
-  document.getElementById('s-studied').textContent = stats.studied;
+  document.getElementById('s-studied').textContent  = Q.filter(x=>(qstats[x.id]||{}).studied>0).length;
+  document.getElementById('s-mastered').textContent = Q.filter(x=>isMastered(x.id)).length;
   document.getElementById('s-tests').textContent   = stats.tests;
   document.getElementById('s-best').textContent    = stats.best!==null ? stats.best+'/10' : '—';
 }
 function saveStats(){ localStorage.setItem('n400_stats', JSON.stringify(stats)); }
+
+// ══════════════════════════════════════════════════
+// PROGRESS STORAGE (all kept in localStorage on this device)
+//   n400_qstats   {id:{studied,right,wrong,recent:[1,0,..],last}}
+//   n400_history  [{t,score,total,wrong:[ids]}]       civics test runs
+//   n400_written  {"sentence":{tries,pass,recent:[..],last}}
+// ══════════════════════════════════════════════════
+const INTERVIEW_DATE = new Date(2027, 0, 7);   // Jan 7, 2027
+function load(key, def){ try{ return JSON.parse(localStorage.getItem(key)) ?? def; }catch(e){ return def; } }
+function store(key, val){ try{ localStorage.setItem(key, JSON.stringify(val)); }catch(e){} }
+let qstats   = load('n400_qstats', {});
+let testHistory = load('n400_history', []);
+let wstats   = load('n400_written', {});
+
+function qs(id){ return qstats[id] || (qstats[id] = {studied:0,right:0,wrong:0,recent:[],last:0}); }
+function recordStudy(id){ qs(id).studied++; qs(id).last = Date.now(); store('n400_qstats', qstats); }
+function recordAnswer(id, ok){
+  const s = qs(id);
+  ok ? s.right++ : s.wrong++;
+  s.recent = [...s.recent, ok?1:0].slice(-3);
+  s.last = Date.now();
+  store('n400_qstats', qstats);
+}
+// Mastered = last two test answers were both correct
+function isMastered(id){ const r = (qstats[id]||{}).recent||[]; return r.length>=2 && r[r.length-1]===1 && r[r.length-2]===1; }
+function isWeak(id){ const s = qstats[id]; return !!s && s.wrong>0 && !isMastered(id); }
+function weakList(){ return Q.filter(x=>isWeak(x.id)); }
+
+function recordWritten(sentence, pass){
+  const w = wstats[sentence] || (wstats[sentence] = {tries:0,pass:0,recent:[],last:0});
+  w.tries++; if(pass) w.pass++;
+  w.recent = [...w.recent, pass?1:0].slice(-3);
+  w.last = Date.now();
+  store('n400_written', wstats);
+}
+function writtenMissed(){ return WRITING.filter(x=>{ const w=wstats[x.s]; return w && w.recent[w.recent.length-1]===0; }); }
+
+function esc(s){ return String(s).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+
+// Ask the browser not to evict our data (helps on iOS/Safari)
+if(navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(()=>{});
 
 // ══════════════════════════════════════════════════
 // TRAIN
@@ -814,7 +892,8 @@ function setFilter(el){
   document.querySelectorAll('.chip:not(.shuffle-chip)').forEach(c=>c.classList.remove('active'));
   el.classList.add('active');
   const cat = el.dataset.cat;
-  const base = cat==='all' ? [...Q] : cat==='starred' ? Q.filter(x=>starred.has(x.id)) : Q.filter(x=>x.cat===cat);
+  const base = cat==='all' ? [...Q] : cat==='starred' ? Q.filter(x=>starred.has(x.id))
+             : cat==='weak' ? weakList() : Q.filter(x=>x.cat===cat);
   trainList = trainShuffled ? shuffle(base) : base;
   trainIdx  = 0;
   revealed  = false;
@@ -823,6 +902,7 @@ function setFilter(el){
 
 function updateStarredChipLabel(){
   document.getElementById('chip-starred').textContent = `⭐ Starred (${starred.size})`;
+  document.getElementById('chip-weak').textContent    = `🎯 Weak (${weakList().length})`;
 }
 
 function toggleStar(e){
@@ -855,7 +935,10 @@ function renderCard(){
     document.getElementById('t-pct').textContent     = '0%';
     document.getElementById('t-bar').style.width     = '0%';
     document.getElementById('fc-sub').textContent    = '—';
-    document.getElementById('fc-q').textContent      = 'No starred questions yet. Tap ☆ on any card to save it here.';
+    const weakMode = document.querySelector('.chip.active')?.dataset.cat==='weak';
+    document.getElementById('fc-q').textContent      = weakMode
+      ? 'No weak questions right now. Questions you get wrong in Simulate Test show up here until you answer them right twice in a row.'
+      : 'No starred questions yet. Tap ☆ on any card to save it here.';
     document.getElementById('fc-ans').innerHTML      = '';
     document.getElementById('flashcard').classList.remove('revealed');
     starBtn.style.display = 'none';
@@ -880,6 +963,7 @@ function renderCard(){
   html += item.all.map(a=>`<span class="pill">${a}</span>`).join('');
   html += '</div>';
   if(item.ca)      html += '<div class="note ca">📍 California-specific answer</div>';
+  if(item.note)    html += `<div class="note current">ℹ️ ${item.note}</div>`;
   if(item.official) html += '<div class="note current">⚠️ Verify current officials at uscis.gov/citizenship/testupdates</div>';
   document.getElementById('fc-ans').innerHTML = html;
 }
@@ -890,6 +974,8 @@ function revealCard(){
   document.getElementById('flashcard').classList.add('revealed');
   stats.studied++;
   saveStats();
+  const item = trainList[trainIdx];
+  if(item) recordStudy(item.id);
 }
 
 function nextCard(){ if(trainIdx<trainList.length-1){ trainIdx++; renderCard(); } }
@@ -966,7 +1052,8 @@ function handleAnswer(btn, chosen, correct, item){
   } else {
     fb.className='feedback wrong'; fb.textContent=`✗ Correct answer: "${correct}"`;
   }
-  testLog.push({q:item.q, correct, chosen, ok});
+  testLog.push({id:item.id, q:item.q, correct, chosen, ok});
+  recordAnswer(item.id, ok);
   document.getElementById('tst-next').classList.add('show');
 }
 
@@ -983,6 +1070,9 @@ function showResults(){
   stats.tests++;
   if(stats.best===null||testScore>stats.best) stats.best=testScore;
   saveStats();
+  testHistory.push({t:Date.now(), score:testScore, total:10, wrong:testLog.filter(x=>!x.ok).map(x=>x.id)});
+  testHistory = testHistory.slice(-300);
+  store('n400_history', testHistory);
   document.getElementById('r-emoji').textContent      = passed?'🎉':'📚';
   document.getElementById('r-verdict').textContent    = passed?'PASSED!':'FAILED';
   document.getElementById('r-verdict').className      = 'result-verdict '+(passed?'pass':'fail');
@@ -1014,7 +1104,10 @@ function shuffle(arr){
 // ══════════════════════════════════════════════════
 // WRITING TEST — sentences compiled from:
 // USCIS passportquiz.com 46 official sentences +
-// additional sentences reported from real interviews
+// additional sentences reported from real interviews +
+// Dec 2026: sample sentences from talkdrill.com, civicsquestions.com and
+// citizenshippal.com, all built from the official USCIS writing vocabulary
+// list (uscis.gov writing_vocab.txt, rev. 07/14)
 // ══════════════════════════════════════════════════
 const WRITING = [
   // Government & Democracy
@@ -1038,6 +1131,11 @@ const WRITING = [
   {s:"Citizens have to pay federal taxes.",          cat:"Government"},
   {s:"Citizens eighteen and older can vote.",        cat:"Government"},
   {s:"The people elect the President.",              cat:"Government"},
+  {s:"We elect the President in November.",          cat:"Government"},
+  {s:"The President lives in Washington, D.C.",      cat:"Government"},
+  {s:"We have one hundred Senators.",                cat:"Government"},
+  {s:"People pay taxes.",                            cat:"Government"},
+  {s:"People come here for freedom of speech.",      cat:"Government"},
   // Geography
   {s:"The United States has fifty states.",          cat:"Geography"},
   {s:"The United States is one country.",            cat:"Geography"},
@@ -1047,8 +1145,9 @@ const WRITING = [
   {s:"New York City is in New York.",                cat:"Geography"},
   {s:"Mexico is south of the United States.",        cat:"Geography"},
   {s:"Canada is north of the United States.",        cat:"Geography"},
-  {s:"Alaska is north of Canada.",                   cat:"Geography"},
+  {s:"California has the most people.",              cat:"Geography"},
   {s:"Washington, D.C. is the capital.",             cat:"Geography"},
+  {s:"Washington, D.C. is the capital of the United States.", cat:"Geography"},
   {s:"The capital is Washington, D.C.",              cat:"Geography"},
   {s:"The capital of the United States is Washington, D.C.", cat:"Geography"},
   // Flag & Symbols
@@ -1072,6 +1171,10 @@ const WRITING = [
   {s:"Washington is the Father of Our Country.",     cat:"History"},
   {s:"Abraham Lincoln freed the slaves.",            cat:"History"},
   {s:"New York City was the first capital of the United States.", cat:"History"},
+  {s:"New York City was the first capital.",         cat:"History"},
+  {s:"Adams was the second President.",              cat:"History"},
+  {s:"Lincoln was President during the Civil War.",  cat:"History"},
+  {s:"Washington is on the dollar bill.",            cat:"History"},
 ];
 
 // ══════════════════════════════════════════════════
@@ -1081,8 +1184,9 @@ let wtList  = [];
 let wtIdx   = 0;
 let wtShown = false;
 
-function startWritten(){
-  wtList  = shuffle([...WRITING]);
+function startWritten(onlyMissed){
+  const missed = onlyMissed===true ? writtenMissed() : [];
+  wtList  = shuffle(missed.length ? missed : [...WRITING]);
   wtIdx   = 0;
   wtShown = false;
   show('written');
@@ -1216,6 +1320,7 @@ function checkWritten(){
     return `<span class="wt-word wrong ${r.minor?'':'wt-missing'}">${r.exp}</span>`;
   }).join('');
 
+  recordWritten(item.s, cls==='pass');
   document.getElementById('wt-verdict').textContent = verdict;
   document.getElementById('wt-verdict').className   = `wt-verdict ${cls}`;
   document.getElementById('wt-words').innerHTML     = chips;
@@ -1231,6 +1336,149 @@ function nextWritten(){
   wtIdx=(wtIdx+1)%wtList.length;
   renderWritten();
   window.scrollTo({top:0,behavior:'smooth'});
+}
+
+// ══════════════════════════════════════════════════
+// PROGRESS SCREEN
+// ══════════════════════════════════════════════════
+function fmtDate(t){ return new Date(t).toLocaleDateString(undefined,{month:'short',day:'numeric'})+' '+new Date(t).toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'}); }
+
+function showProgress(){
+  const pool     = Q.filter(x=>!x.skipTest);
+  const mastered = pool.filter(x=>isMastered(x.id)).length;
+  const weak     = weakList();
+  const learning = pool.filter(x=>qstats[x.id] && (qstats[x.id].right+qstats[x.id].wrong)>0 && !isMastered(x.id)).length;
+  const unseen   = pool.length - mastered - learning;
+  const studied  = Q.filter(x=>(qstats[x.id]||{}).studied>0).length;
+  const pct = n => (n/pool.length*100).toFixed(1)+'%';
+
+  // Countdown
+  const today = new Date(); today.setHours(0,0,0,0);
+  const days  = Math.round((INTERVIEW_DATE - today)/86400000);
+  let html = `<div class="pg-countdown">${days>0?`<b>${days} day${days===1?'':'s'}</b>until your interview · Jan 7, 2027`
+                                     : days===0?'<b>Today!</b>Good luck at your interview 🇺🇸':'<b>🎉</b>Interview day has passed'}</div>`;
+
+  // Civics mastery
+  html += `<div class="pg-card"><h3>Civics questions (${pool.length} testable)</h3>
+    <div class="pg-meter">
+      <span style="width:${pct(mastered)};background:var(--green)"></span>
+      <span style="width:${pct(learning)};background:var(--amber)"></span>
+      <span style="width:${pct(unseen)};background:var(--border)"></span>
+    </div>
+    <div class="pg-legend">
+      <span><i style="background:var(--green)"></i>Mastered ${mastered}</span>
+      <span><i style="background:var(--amber)"></i>Learning ${learning}</span>
+      <span><i style="background:#d1d5db"></i>Not tested yet ${unseen}</span>
+    </div>
+    <p class="pg-empty" style="margin-top:8px">Mastered = answered correctly the last 2 times in Simulate Test. Flashcards studied: ${studied}/100.</p>
+  </div>`;
+
+  // Test history
+  const recent = testHistory.slice(-20);
+  const n      = testHistory.length;
+  if(n){
+    const passes = testHistory.filter(h=>h.score>=6).length;
+    const last5  = testHistory.slice(-5);
+    const avg5   = (last5.reduce((a,h)=>a+h.score,0)/last5.length).toFixed(1);
+    html += `<div class="pg-card"><h3>Simulate Test history</h3>
+      <div class="stats-row" style="margin-bottom:12px">
+        <div class="stat-box"><div class="stat-num">${n}</div><div class="stat-lbl">Tests</div></div>
+        <div class="stat-box"><div class="stat-num">${Math.round(passes/n*100)}%</div><div class="stat-lbl">Passed</div></div>
+        <div class="stat-box"><div class="stat-num">${avg5}</div><div class="stat-lbl">Avg last 5</div></div>
+        <div class="stat-box"><div class="stat-num">${Math.max(...testHistory.map(h=>h.score))}</div><div class="stat-lbl">Best</div></div>
+      </div>
+      <div class="pg-bars" title="Last ${recent.length} tests (dashed line = 6, the pass mark)"><div class="pass-line"></div>
+        ${recent.map(h=>`<div class="pg-bar ${h.score>=6?'':'fail'}" style="height:${h.score*10}%" title="${h.score}/10 · ${fmtDate(h.t)}"></div>`).join('')}
+      </div>
+      <p class="pg-empty" style="margin:6px 0 10px">Last ${recent.length} tests · dashed line = pass mark (6/10)</p>
+      ${testHistory.slice(-8).reverse().map(h=>`<div class="pg-row"><span>${h.score>=6?'✅':'❌'} ${h.score}/10</span><span class="muted">${fmtDate(h.t)}</span></div>`).join('')}
+    </div>`;
+  } else {
+    html += `<div class="pg-card"><h3>Simulate Test history</h3><p class="pg-empty">No tests yet. Take a Simulate Test and your scores will be tracked here.</p></div>`;
+  }
+
+  // Weak questions
+  const weakSorted = weak.map(x=>({x, s:qstats[x.id]})).sort((a,b)=>(b.s.wrong/(b.s.right+b.s.wrong))-(a.s.wrong/(a.s.right+a.s.wrong)) || b.s.wrong-a.s.wrong);
+  html += `<div class="pg-card"><h3>🎯 Weak questions (${weak.length})</h3>`;
+  html += weak.length
+    ? weakSorted.slice(0,15).map(({x,s})=>`<div class="pg-row"><span>${x.id}. ${esc(x.q)}</span><span class="muted">${s.right}✓ ${s.wrong}✗</span></div>`).join('')
+      + (weak.length>15?`<p class="pg-empty" style="margin-top:6px">…and ${weak.length-15} more</p>`:'')
+      + `<div class="pg-btns"><button class="btn btn-navy" onclick="trainWeak()">Practice weak questions →</button></div>`
+    : `<p class="pg-empty">None right now. Questions you miss in Simulate Test appear here until you get them right twice in a row.</p>`;
+  html += `</div>`;
+
+  // Written test
+  const wTried  = WRITING.filter(x=>wstats[x.s]);
+  const wPassed = wTried.filter(x=>{ const w=wstats[x.s]; return w.recent[w.recent.length-1]===1; }).length;
+  const missed  = writtenMissed();
+  const tries   = wTried.reduce((a,x)=>a+wstats[x.s].tries,0);
+  const passes  = wTried.reduce((a,x)=>a+wstats[x.s].pass,0);
+  html += `<div class="pg-card"><h3>✍️ Writing practice (${WRITING.length} sentences)</h3>`;
+  if(wTried.length){
+    html += `<div class="stats-row" style="margin-bottom:10px">
+        <div class="stat-box"><div class="stat-num">${wTried.length}</div><div class="stat-lbl">Tried</div></div>
+        <div class="stat-box"><div class="stat-num">${wPassed}</div><div class="stat-lbl">Passing</div></div>
+        <div class="stat-box"><div class="stat-num">${tries?Math.round(passes/tries*100):0}%</div><div class="stat-lbl">Pass rate</div></div>
+        <div class="stat-box"><div class="stat-num">${missed.length}</div><div class="stat-lbl">To redo</div></div>
+      </div>`;
+    html += missed.slice(0,10).map(x=>`<div class="pg-row"><span>${esc(x.s)}</span><span class="muted">${wstats[x.s].pass}/${wstats[x.s].tries}</span></div>`).join('');
+    if(missed.length) html += `<div class="pg-btns"><button class="btn btn-navy" style="background:#0d9488" onclick="startWritten(true)">Redo missed sentences →</button></div>`;
+  } else {
+    html += `<p class="pg-empty">No sentences checked yet. Every sentence you check in Written Test is recorded here.</p>`;
+  }
+  html += `</div>`;
+
+  // Backup
+  html += `<div class="pg-card"><h3>💾 Backup</h3>
+    <p class="pg-empty">Progress is saved automatically in this browser on this device. Export a backup file to keep it safe or move it to another device.</p>
+    <div class="pg-btns">
+      <button class="btn btn-outline" onclick="exportProgress()">⬇ Export backup</button>
+      <button class="btn btn-outline" onclick="document.getElementById('pg-import').click()">⬆ Import backup</button>
+    </div>
+    <div class="pg-btns"><button class="btn btn-ghost" style="color:var(--fail)" onclick="resetProgress()">Reset all progress</button></div>
+  </div>`;
+
+  document.getElementById('pg-content').innerHTML = html;
+  show('progress');
+  window.scrollTo({top:0});
+}
+
+function trainWeak(){
+  startTrain();
+  setFilter(document.getElementById('chip-weak'));
+}
+
+const BACKUP_KEYS = ['n400_stats','n400_starred','n400_qstats','n400_history','n400_written'];
+function exportProgress(){
+  const data = {app:'n400-prep', version:1, exported:new Date().toISOString(), data:{}};
+  BACKUP_KEYS.forEach(k=>{ const v=localStorage.getItem(k); if(v!==null) data.data[k]=JSON.parse(v); });
+  const blob = new Blob([JSON.stringify(data,null,1)], {type:'application/json'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `n400-progress-${new Date().toISOString().slice(0,10)}.json`;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(()=>URL.revokeObjectURL(a.href), 1000);
+}
+function importProgress(input){
+  const file = input.files && input.files[0];
+  if(!file) return;
+  const r = new FileReader();
+  r.onload = ()=>{
+    try{
+      const d = JSON.parse(r.result);
+      if(d.app!=='n400-prep' || !d.data) throw new Error('not a backup');
+      if(!confirm('Replace your current progress with this backup?')) return;
+      BACKUP_KEYS.forEach(k=>{ if(k in d.data) localStorage.setItem(k, JSON.stringify(d.data[k])); });
+      location.reload();
+    }catch(e){ alert('That file is not an N-400 Prep backup.'); }
+    finally{ input.value=''; }
+  };
+  r.readAsText(file);
+}
+function resetProgress(){
+  if(!confirm('Delete all saved progress (tests, mastery, writing results, stars)? Export a backup first if you might want it back.')) return;
+  BACKUP_KEYS.forEach(k=>localStorage.removeItem(k));
+  location.reload();
 }
 
 // Init
