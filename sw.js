@@ -1,4 +1,4 @@
-const CACHE = 'n400-v5';
+const CACHE = 'n400-v6';
 const STATIC = [
   '/n400-prep/manifest.json',
   '/n400-prep/icon-192.png',

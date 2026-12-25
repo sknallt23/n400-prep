@@ -115,6 +115,21 @@
     /* ── WRITTEN TEST ── */
     .mode-card.teal{border-left-color:#0d9488}.mode-card.teal h2{color:#0d9488}
     .mode-card.purple{border-left-color:#7c3aed}.mode-card.purple h2{color:#7c3aed}
+    .hard-toggle{margin-top:12px;padding:8px 14px;border-radius:20px;border:2px solid var(--border);background:#fff;color:var(--gray);font-size:.82rem;font-weight:700;cursor:pointer}
+    .hard-toggle.on{border-color:var(--red);background:var(--fail-bg);color:var(--red)}
+    .hard-toggle small{font-weight:500}
+    .ans-pick-lbl{display:none;font-size:.82rem;color:var(--gray);margin-bottom:8px}
+    .ans-pick-lbl.show{display:block}
+    .opt.wrong-pick{border-style:dashed;border-color:var(--fail);color:var(--fail);text-align:center;font-weight:700}
+    .wt-self-lbl{font-size:.78rem;color:var(--gray);margin-bottom:6px;text-align:center}
+    .wt-self-row{display:flex;gap:8px;margin-bottom:12px}
+    .wt-self{flex:1;padding:12px 6px;border-radius:12px;border:2px solid;font-size:.95rem;font-weight:700;cursor:pointer;background:#fff;transition:all .18s}
+    .wt-self.ok{border-color:var(--green);color:var(--green)}
+    .wt-self.bad{border-color:var(--fail);color:var(--fail)}
+    .wt-self.ok.chosen{background:var(--green);color:#fff}
+    .wt-self.bad.chosen{background:var(--fail);color:#fff}
+    .wt-self:disabled{cursor:default;opacity:.55}
+    .wt-self.chosen:disabled{opacity:1}
     /* ── Progress screen ── */
     .pg-card{background:var(--card);border-radius:14px;padding:16px;margin-bottom:12px;box-shadow:0 1px 4px rgba(0,0,0,.07)}
     .pg-card h3{font-size:.95rem;color:var(--navy);margin-bottom:10px}
@@ -185,7 +200,8 @@
     <div class="mode-card red" onclick="startTest()">
       <div class="icon">📝</div>
       <h2>Simulate Test</h2>
-      <p>10 random questions, multiple-choice. Score 6 or more to <strong>PASS</strong> — exactly like your real interview.</p>
+      <p>10 random questions. Answer out loud, then check yourself — or use a hint. Score 6 or more to <strong>PASS</strong> — exactly like your real interview.</p>
+      <button class="hard-toggle" id="hard-toggle" onclick="toggleHard(event)">🔥 Harder test: Off</button>
     </div>
     <div class="mode-card teal" onclick="startWritten()">
       <div class="icon">✍️</div>
@@ -238,9 +254,11 @@
       <div class="q-label" id="tst-q-lbl">Question 1 of 10</div>
       <div class="q-text" id="tst-q-text">Loading…</div>
     </div>
-    <div id="tst-hint-area" style="margin-bottom:12px">
+    <div id="tst-hint-area" style="margin-bottom:12px;display:flex;flex-direction:column;gap:8px">
       <button class="btn btn-outline" style="width:100%;flex:none" onclick="showTestHint()">💡 Hint — Show 4 Options</button>
+      <button class="btn btn-navy" style="width:100%;flex:none" onclick="showTestAnswers()">📋 Show Answers — I answered out loud</button>
     </div>
+    <div class="ans-pick-lbl" id="tst-pick-lbl">Which answer did you give? Tap it — or tap <strong>Wrong answer</strong>.</div>
     <div class="feedback" id="tst-feedback"></div>
     <div class="options" id="tst-options" style="display:none"></div>
     <div class="next-area" id="tst-next">
@@ -292,11 +310,16 @@
     </div>
 
     <textarea class="wt-input" id="wt-input" rows="3" placeholder="Type what you hear here…"></textarea>
-    <button class="btn btn-navy" style="width:100%;margin-bottom:12px" onclick="checkWritten()">✔ Check Answer</button>
+    <button class="btn btn-navy" style="width:100%;margin-bottom:8px" onclick="checkWritten()">✔ Check Answer</button>
+    <div class="wt-self-lbl">Wrote it on paper? Tap <strong>Show Text</strong>, compare, then grade yourself:</div>
+    <div class="wt-self-row">
+      <button class="wt-self ok" id="wt-self-ok" onclick="selfGradeWritten(true)">✓ Correct</button>
+      <button class="wt-self bad" id="wt-self-bad" onclick="selfGradeWritten(false)">✗ Wrong</button>
+    </div>
 
     <div class="wt-feedback" id="wt-feedback">
       <div class="wt-verdict" id="wt-verdict"></div>
-      <div class="wt-lbl" style="margin-top:10px">Word-by-word check</div>
+      <div class="wt-lbl" id="wt-words-lbl" style="margin-top:10px">Word-by-word check</div>
       <div class="wt-word-row" id="wt-words"></div>
       <div class="wt-rule" id="wt-rule"></div>
     </div>
@@ -825,6 +848,7 @@ function refreshStats(){
   document.getElementById('s-studied').textContent  = Q.filter(x=>(qstats[x.id]||{}).studied>0).length;
   document.getElementById('s-mastered').textContent = Q.filter(x=>isMastered(x.id)).length;
   document.getElementById('s-tests').textContent   = stats.tests;
+  updateHardToggle();
   document.getElementById('s-best').textContent    = stats.best!==null ? stats.best+'/10' : '—';
 }
 function saveStats(){ localStorage.setItem('n400_stats', JSON.stringify(stats)); }
@@ -856,8 +880,13 @@ function isMastered(id){ const r = (qstats[id]||{}).recent||[]; return r.length>
 function isWeak(id){ const s = qstats[id]; return !!s && s.wrong>0 && !isMastered(id); }
 function weakList(){ return Q.filter(x=>isWeak(x.id)); }
 
-function recordWritten(sentence, pass){
+// replacing = result already recorded for this attempt (true/false) → overwrite it instead of adding a new try
+function recordWritten(sentence, pass, replacing){
   const w = wstats[sentence] || (wstats[sentence] = {tries:0,pass:0,recent:[],last:0});
+  if(replacing===true || replacing===false){
+    if(replacing) w.pass--;
+    w.tries--; w.recent.pop();
+  }
   w.tries++; if(pass) w.pass++;
   w.recent = [...w.recent, pass?1:0].slice(-3);
   w.last = Date.now();
@@ -984,9 +1013,37 @@ function prevCard(){ if(trainIdx>0){ trainIdx--; renderCard(); } }
 // ══════════════════════════════════════════════════
 // TEST
 // ══════════════════════════════════════════════════
+// Harder test: 4 of the 10 questions come from your starred questions
+let hardMode = load('n400_hard', false);
+let testHard = false;
+const HARD_STARRED = 4;
+function starredTestable(){ return Q.filter(x=>!x.skipTest && starred.has(x.id)); }
+function toggleHard(e){
+  if(e) e.stopPropagation();          // don't start the test when tapping the toggle
+  hardMode = !hardMode;
+  store('n400_hard', hardMode);
+  updateHardToggle();
+}
+function updateHardToggle(){
+  const btn = document.getElementById('hard-toggle');
+  const n   = starredTestable().length;
+  btn.classList.toggle('on', hardMode);
+  btn.innerHTML = !hardMode ? '🔥 Harder test: Off'
+    : n>=HARD_STARRED ? `🔥 Harder test: On <small>· ${HARD_STARRED} of 10 from your ⭐ starred</small>`
+    : `🔥 Harder test: On <small>· only ${n} starred — star more in Train</small>`;
+}
+
 function startTest(){
   const pool = Q.filter(x=>!x.skipTest);
-  testList   = shuffle(pool).slice(0,10);
+  testHard = hardMode;
+  if(testHard){
+    const fromStarred = shuffle(starredTestable()).slice(0, HARD_STARRED);
+    // the other questions are never starred, so it's exactly 4 starred (or all you have, if fewer)
+    const rest = shuffle(pool.filter(x=>!starred.has(x.id))).slice(0, 10-fromStarred.length);
+    testList = shuffle([...fromStarred, ...rest]);
+  } else {
+    testList = shuffle(pool).slice(0,10);
+  }
   testIdx    = 0;
   testLog    = [];
   testScore  = 0;
@@ -998,7 +1055,8 @@ function startTest(){
 function renderTestQ(){
   const item = testList[testIdx];
   const n    = testIdx+1;
-  document.getElementById('tst-lbl').textContent        = `Question ${n} of 10`;
+  document.getElementById('tst-lbl').textContent        = `Question ${n} of 10${testHard?' · 🔥 Harder':''}${starred.has(item.id)?' · ⭐':''}`;
+  document.getElementById('tst-pick-lbl').classList.remove('show');
   document.getElementById('tst-score-live').textContent = `Score: ${testScore}`;
   document.getElementById('tst-bar').style.width        = (n*10)+'%';
   document.getElementById('tst-q-lbl').textContent      = `Question ${n} of 10`;
@@ -1034,24 +1092,55 @@ function showTestHint(){
   });
 }
 
+// Show every accepted answer + "Wrong answer"; you grade yourself
+function showTestAnswers(){
+  document.getElementById('tst-hint-area').style.display = 'none';
+  document.getElementById('tst-pick-lbl').classList.add('show');
+  const el = document.getElementById('tst-options');
+  el.style.display = '';
+  el.innerHTML = '';
+  const item = testList[testIdx];
+  item.all.forEach(ans=>{
+    const btn = document.createElement('button');
+    btn.className   = 'opt';
+    btn.textContent = ans;
+    btn.onclick     = ()=> selfGradeTest(btn, true, ans, item);
+    el.appendChild(btn);
+  });
+  const wrong = document.createElement('button');
+  wrong.className   = 'opt wrong-pick';
+  wrong.textContent = '✗ Wrong answer';
+  wrong.onclick     = ()=> selfGradeTest(wrong, false, 'Wrong answer', item);
+  el.appendChild(wrong);
+}
+
+function selfGradeTest(btn, ok, chosen, item){
+  if(testDone) return;
+  document.querySelectorAll('.opt').forEach(b=>b.classList.add('locked'));
+  btn.classList.add(ok?'correct':'wrong');
+  finishQuestion(item, ok, chosen, ok ? chosen : item.a,
+    ok ? '✓ Correct!' : '✗ Marked wrong — review the accepted answers above.');
+}
+
 function handleAnswer(btn, chosen, correct, item){
   if(testDone) return;
-  testDone = true;
   const ok = chosen === correct;
-  if(ok) testScore++;
   // Style buttons
   document.querySelectorAll('.opt').forEach(b=>{
     b.classList.add('locked');
     if(b.textContent===correct) b.classList.add('correct');
   });
   if(!ok){ btn.classList.remove('correct'); btn.classList.add('wrong'); }
-  // Feedback
+  finishQuestion(item, ok, chosen, correct, ok ? '✓ Correct!' : `✗ Correct answer: "${correct}"`);
+}
+
+function finishQuestion(item, ok, chosen, correct, message){
+  testDone = true;
+  if(ok) testScore++;
+  document.getElementById('tst-score-live').textContent = `Score: ${testScore}`;
   const fb = document.getElementById('tst-feedback');
-  if(ok){
-    fb.className='feedback correct'; fb.textContent='✓ Correct!';
-  } else {
-    fb.className='feedback wrong'; fb.textContent=`✗ Correct answer: "${correct}"`;
-  }
+  fb.className   = 'feedback '+(ok?'correct':'wrong');
+  fb.textContent = message;
   testLog.push({id:item.id, q:item.q, correct, chosen, ok});
   recordAnswer(item.id, ok);
   document.getElementById('tst-next').classList.add('show');
@@ -1070,7 +1159,7 @@ function showResults(){
   stats.tests++;
   if(stats.best===null||testScore>stats.best) stats.best=testScore;
   saveStats();
-  testHistory.push({t:Date.now(), score:testScore, total:10, wrong:testLog.filter(x=>!x.ok).map(x=>x.id)});
+  testHistory.push({t:Date.now(), score:testScore, total:10, hard:testHard, wrong:testLog.filter(x=>!x.ok).map(x=>x.id)});
   testHistory = testHistory.slice(-300);
   store('n400_history', testHistory);
   document.getElementById('r-emoji').textContent      = passed?'🎉':'📚';
@@ -1183,6 +1272,8 @@ const WRITING = [
 let wtList  = [];
 let wtIdx   = 0;
 let wtShown = false;
+let wtRecorded = null;   // result saved for the current sentence (true/false), null = not yet
+let wtSelf     = false;  // graded with the Correct / Wrong buttons
 
 function startWritten(onlyMissed){
   const missed = onlyMissed===true ? writtenMissed() : [];
@@ -1210,6 +1301,32 @@ function renderWritten(){
   inp.value = ''; inp.disabled = false;
   document.getElementById('wt-feedback').classList.remove('show');
   document.getElementById('wt-next').classList.remove('show');
+  wtRecorded = null; wtSelf = false;
+  ['wt-self-ok','wt-self-bad'].forEach(id=>{ const b=document.getElementById(id); b.disabled=false; b.classList.remove('chosen'); });
+}
+
+// Self-grade after writing the sentence on paper
+function selfGradeWritten(pass){
+  if(wtSelf) return;
+  wtSelf = true;
+  const item = wtList[wtIdx];
+  if(!wtShown) toggleShowSentence();
+  recordWritten(item.s, pass, wtRecorded);   // overrides a typed "Check Answer" result, if any
+  const typedChecked = wtRecorded!==null;
+  wtRecorded = pass;
+  document.getElementById(pass?'wt-self-ok':'wt-self-bad').classList.add('chosen');
+  ['wt-self-ok','wt-self-bad'].forEach(id=>document.getElementById(id).disabled=true);
+  const v = document.getElementById('wt-verdict');
+  v.textContent = pass ? '✓ You marked it correct' : '✗ You marked it wrong — it goes to "Redo missed sentences"';
+  v.className   = 'wt-verdict '+(pass?'pass':'fail');
+  if(!typedChecked){
+    document.getElementById('wt-words-lbl').style.display = 'none';
+    document.getElementById('wt-words').innerHTML = '';
+    document.getElementById('wt-rule').textContent = 'Saved to My Progress.';
+  }
+  document.getElementById('wt-feedback').classList.add('show');
+  document.getElementById('wt-next').classList.add('show');
+  document.getElementById('wt-next').scrollIntoView({behavior:'smooth',block:'nearest'});
 }
 
 function speakSentence(){
@@ -1320,7 +1437,11 @@ function checkWritten(){
     return `<span class="wt-word wrong ${r.minor?'':'wt-missing'}">${r.exp}</span>`;
   }).join('');
 
-  recordWritten(item.s, cls==='pass');
+  if(!wtSelf){   // your own Correct / Wrong grade takes priority over the typed check
+    recordWritten(item.s, cls==='pass', wtRecorded);
+    wtRecorded = cls==='pass';
+  }
+  document.getElementById('wt-words-lbl').style.display = '';
   document.getElementById('wt-verdict').textContent = verdict;
   document.getElementById('wt-verdict').className   = `wt-verdict ${cls}`;
   document.getElementById('wt-words').innerHTML     = chips;
@@ -1391,7 +1512,7 @@ function showProgress(){
         ${recent.map(h=>`<div class="pg-bar ${h.score>=6?'':'fail'}" style="height:${h.score*10}%" title="${h.score}/10 · ${fmtDate(h.t)}"></div>`).join('')}
       </div>
       <p class="pg-empty" style="margin:6px 0 10px">Last ${recent.length} tests · dashed line = pass mark (6/10)</p>
-      ${testHistory.slice(-8).reverse().map(h=>`<div class="pg-row"><span>${h.score>=6?'✅':'❌'} ${h.score}/10</span><span class="muted">${fmtDate(h.t)}</span></div>`).join('')}
+      ${testHistory.slice(-8).reverse().map(h=>`<div class="pg-row"><span>${h.score>=6?'✅':'❌'} ${h.score}/10${h.hard?' · 🔥 Harder':''}</span><span class="muted">${fmtDate(h.t)}</span></div>`).join('')}
     </div>`;
   } else {
     html += `<div class="pg-card"><h3>Simulate Test history</h3><p class="pg-empty">No tests yet. Take a Simulate Test and your scores will be tracked here.</p></div>`;
