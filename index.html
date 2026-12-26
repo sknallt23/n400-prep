@@ -171,6 +171,18 @@
     .wt-word{padding:4px 10px;border-radius:16px;font-size:.88rem;font-weight:600}
     .wt-word.ok{background:var(--green-bg);color:var(--green)}
     .wt-word.typo{background:#fef3c7;color:#92400e}
+    .wt-word.caps{background:#e0e7ff;color:#3730a3}
+    .seg{display:flex;background:#e5e7eb;border-radius:12px;padding:3px;gap:3px}
+    .seg button{flex:1;border:none;background:transparent;padding:9px 6px;border-radius:9px;font-size:.88rem;font-weight:700;color:var(--gray);cursor:pointer}
+    .seg button.on{background:#fff;color:#0d9488;box-shadow:0 1px 3px rgba(0,0,0,.12)}
+    .seg.small button{padding:6px;font-size:.8rem}
+    .seg.small button#wt-filter-missed.on{color:var(--fail)}
+    .wt-note{display:none;background:var(--amber-bg);color:#92400e;border-radius:10px;padding:9px 12px;font-size:.82rem;margin-bottom:10px}
+    .wt-note.show{display:block}
+    .wt-sentence.word{font-size:1.6rem;text-align:center}
+    .wt-sentence u.cap{text-decoration:none;border-bottom:3px solid #f59e0b;padding-bottom:1px}
+    .wt-caps-note{font-size:.76rem;font-weight:500;color:var(--gray);margin-top:8px;line-height:1.5}
+    .wt-caps-note u.cap{text-decoration:none;border-bottom:2px solid #f59e0b}
     .wt-word.wrong{background:var(--fail-bg);color:var(--fail);text-decoration:line-through}
     .wt-missing{background:var(--fail-bg);color:var(--fail);border:2px dashed var(--fail)}
     .wt-rule{font-size:.77rem;color:var(--gray);margin-top:8px;line-height:1.55}
@@ -206,7 +218,7 @@
     <div class="mode-card teal" onclick="startWritten()">
       <div class="icon">✍️</div>
       <h2>Written Test</h2>
-      <p>Hear a sentence read aloud, then type it exactly. Practice the English writing portion of your naturalization interview.</p>
+      <p>Hear a sentence — or a single word from the official USCIS word list — then type it or write it on paper. Your mistakes are saved so you can practice just the missed ones.</p>
     </div>
     <div class="mode-card purple" onclick="showProgress()">
       <div class="icon">📈</div>
@@ -293,6 +305,15 @@
   <!-- ════════════════════ WRITTEN TEST ════════════════════ -->
   <div id="screen-written" class="screen">
     <button class="back-btn" onclick="goHome()">← Back</button>
+    <div class="seg" style="margin-bottom:8px">
+      <button id="wt-mode-sentences" onclick="setWtMode('sentences')">✍️ Sentences</button>
+      <button id="wt-mode-words" onclick="setWtMode('words')">🔤 Words</button>
+    </div>
+    <div class="seg small" style="margin-bottom:12px">
+      <button id="wt-filter-all" onclick="setWtMissed(false)">All</button>
+      <button id="wt-filter-missed" onclick="setWtMissed(true)">❌ Missed</button>
+    </div>
+    <div class="wt-note" id="wt-note"></div>
     <div class="prog-row">
       <span id="wt-counter">Sentence 1</span>
       <span id="wt-cat" style="color:var(--gray);font-size:.8rem"></span>
@@ -300,16 +321,17 @@
     <div class="prog-bar"><div class="prog-fill" id="wt-bar" style="background:#0d9488;width:2%"></div></div>
 
     <div class="wt-card">
-      <div class="wt-hint" id="wt-hint">🔊 Tap <strong>Hear Sentence</strong> to listen, then type what you heard below</div>
+      <div class="wt-hint" id="wt-hint">🔊 Tap <strong>Hear Sentence</strong> to listen, then type what you heard below</div><!-- text set in renderWritten -->
       <div class="wt-sentence" id="wt-sentence"></div>
     </div>
 
     <div class="wt-btn-row">
-      <button class="wt-btn speak" onclick="speakSentence()">🔊 Hear Sentence</button>
+      <button class="wt-btn speak" id="wt-speak-btn" onclick="speakSentence()">🔊 Hear Sentence</button>
       <button class="wt-btn show-btn" id="wt-show-btn" onclick="toggleShowSentence()">👁 Show Text</button>
     </div>
 
-    <textarea class="wt-input" id="wt-input" rows="3" placeholder="Type what you hear here…"></textarea>
+    <textarea class="wt-input" id="wt-input" rows="3" placeholder="Type what you hear here…"
+      autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false"></textarea>
     <button class="btn btn-navy" style="width:100%;margin-bottom:8px" onclick="checkWritten()">✔ Check Answer</button>
     <div class="wt-self-lbl">Wrote it on paper? Tap <strong>Show Text</strong>, compare, then grade yourself:</div>
     <div class="wt-self-row">
@@ -325,7 +347,7 @@
     </div>
 
     <div class="next-area" id="wt-next">
-      <button class="btn btn-navy" onclick="nextWritten()">Next Sentence →</button>
+      <button class="btn btn-navy" id="wt-next-btn" onclick="nextWritten()">Next Sentence →</button>
     </div>
   </div>
 
@@ -858,6 +880,7 @@ function saveStats(){ localStorage.setItem('n400_stats', JSON.stringify(stats));
 //   n400_qstats   {id:{studied,right,wrong,recent:[1,0,..],last}}
 //   n400_history  [{t,score,total,wrong:[ids]}]       civics test runs
 //   n400_written  {"sentence":{tries,pass,recent:[..],last}}
+//   n400_wordstats {"word":{tries,pass,recent:[..],last}}   official vocabulary words
 // ══════════════════════════════════════════════════
 const INTERVIEW_DATE = new Date(2027, 0, 7);   // Jan 7, 2027
 function load(key, def){ try{ return JSON.parse(localStorage.getItem(key)) ?? def; }catch(e){ return def; } }
@@ -880,9 +903,18 @@ function isMastered(id){ const r = (qstats[id]||{}).recent||[]; return r.length>
 function isWeak(id){ const s = qstats[id]; return !!s && s.wrong>0 && !isMastered(id); }
 function weakList(){ return Q.filter(x=>isWeak(x.id)); }
 
+// Writing practice has two modes, tracked separately:
+//   sentences → n400_written    words → n400_wordstats   (same shape: {"text":{tries,pass,recent,last}})
+let wordstats = load('n400_wordstats', {});
+function wtStore(mode){ return mode==='words' ? wordstats : wstats; }
+function wtKey(mode){ return mode==='words' ? 'n400_wordstats' : 'n400_written'; }
+function wtItems(mode){ return mode==='words' ? WORDS : WRITING; }
+
 // replacing = result already recorded for this attempt (true/false) → overwrite it instead of adding a new try
-function recordWritten(sentence, pass, replacing){
-  const w = wstats[sentence] || (wstats[sentence] = {tries:0,pass:0,recent:[],last:0});
+function recordWritten(text, pass, replacing, mode){
+  mode = mode || 'sentences';
+  const all = wtStore(mode);
+  const w = all[text] || (all[text] = {tries:0,pass:0,recent:[],last:0});
   if(replacing===true || replacing===false){
     if(replacing) w.pass--;
     w.tries--; w.recent.pop();
@@ -890,9 +922,14 @@ function recordWritten(sentence, pass, replacing){
   w.tries++; if(pass) w.pass++;
   w.recent = [...w.recent, pass?1:0].slice(-3);
   w.last = Date.now();
-  store('n400_written', wstats);
+  store(wtKey(mode), all);
 }
-function writtenMissed(){ return WRITING.filter(x=>{ const w=wstats[x.s]; return w && w.recent[w.recent.length-1]===0; }); }
+// Missed = your most recent attempt was wrong (one correct attempt takes it off the list)
+function writtenMissed(mode){
+  mode = mode || 'sentences';
+  const all = wtStore(mode);
+  return wtItems(mode).filter(x=>{ const w=all[x.s]; return w && w.recent[w.recent.length-1]===0; });
+}
 
 function esc(s){ return String(s).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
 
@@ -1197,6 +1234,10 @@ function shuffle(arr){
 // Dec 2026: sample sentences from talkdrill.com, civicsquestions.com and
 // citizenshippal.com, all built from the official USCIS writing vocabulary
 // list (uscis.gov writing_vocab.txt, rev. 07/14)
+// Dec 26 2026: + civicsguide.com, usacitizen.app, examendeciudadania.com
+// (skipped: "Congress can pay taxes", "The flag is here", "The dollar bill is
+// white and blue" — wrong or meaningless). USCIS publishes only the word list
+// (M-1178), never the sentences; officers build them from those 75 words.
 // ══════════════════════════════════════════════════
 const WRITING = [
   // Government & Democracy
@@ -1225,6 +1266,21 @@ const WRITING = [
   {s:"We have one hundred Senators.",                cat:"Government"},
   {s:"People pay taxes.",                            cat:"Government"},
   {s:"People come here for freedom of speech.",      cat:"Government"},
+  {s:"People come here to be free.",                 cat:"Government"},
+  {s:"We have freedom of speech.",                   cat:"Government"},
+  {s:"Freedom of speech is one right in the United States.", cat:"Government"},
+  {s:"We have the right to vote.",                   cat:"Government"},
+  {s:"People want to vote.",                         cat:"Government"},
+  {s:"We want to be citizens.",                      cat:"Government"},
+  {s:"Citizens pay taxes.",                          cat:"Government"},
+  {s:"We have to pay taxes.",                        cat:"Government"},
+  {s:"Citizens elect Congress.",                     cat:"Government"},
+  {s:"Citizens elect the President of the United States.", cat:"Government"},
+  {s:"Citizens vote for the President.",             cat:"Government"},
+  {s:"We vote for President in November.",           cat:"Government"},
+  {s:"We vote in November.",                         cat:"Government"},
+  {s:"We elect Senators in November.",               cat:"Government"},
+  {s:"The United States is free.",                   cat:"Government"},
   // Geography
   {s:"The United States has fifty states.",          cat:"Geography"},
   {s:"The United States is one country.",            cat:"Geography"},
@@ -1262,8 +1318,33 @@ const WRITING = [
   {s:"New York City was the first capital of the United States.", cat:"History"},
   {s:"New York City was the first capital.",         cat:"History"},
   {s:"Adams was the second President.",              cat:"History"},
+  {s:"Adams was the second President of the United States.", cat:"History"},
+  {s:"Lincoln lived in the White House.",            cat:"History"},
   {s:"Lincoln was President during the Civil War.",  cat:"History"},
   {s:"Washington is on the dollar bill.",            cat:"History"},
+];
+
+// ══════════════════════════════════════════════════
+// OFFICIAL USCIS WRITING VOCABULARY — every word the officer can dictate
+// Source: USCIS M-1178 / writing_vocab.txt (rev. 07/14). Pairs like
+// "state/states" are split into separate words. "Washington" appears under
+// People and Places on the USCIS list but is practiced once here.
+// Numbers: "fifty" and "one hundred" also accept 50 and 100.
+// ══════════════════════════════════════════════════
+const WORDS = [
+  ...['Adams','Lincoln','Washington'].map(s=>({s, cat:'People'})),
+  ...['American Indians','capital','citizens','Civil War','Congress','Father of Our Country','flag','free',
+      'freedom of speech','President','right','Senators','state','states','White House'].map(s=>({s, cat:'Civics'})),
+  ...['Alaska','California','Canada','Delaware','Mexico','New York City','United States','Washington, D.C.']
+      .map(s=>({s, cat:'Places'})),
+  ...['February','May','June','July','September','October','November'].map(s=>({s, cat:'Months'})),
+  ...["Presidents' Day",'Memorial Day','Flag Day','Independence Day','Labor Day','Columbus Day','Thanksgiving']
+      .map(s=>({s, cat:'Holidays'})),
+  ...['can','come','elect','have','has','is','was','be','lives','lived','meets','pay','vote','want']
+      .map(s=>({s, cat:'Verbs'})),
+  ...['and','during','for','here','in','of','on','the','to','we'].map(s=>({s, cat:'Other (function)'})),
+  ...['blue','dollar bill','fifty','first','largest','most','north','one','one hundred','people','red','second',
+      'south','taxes','white'].map(s=>({s, cat:'Other (content)'})),
 ];
 
 // ══════════════════════════════════════════════════
@@ -1272,27 +1353,74 @@ const WRITING = [
 let wtList  = [];
 let wtIdx   = 0;
 let wtShown = false;
-let wtRecorded = null;   // result saved for the current sentence (true/false), null = not yet
+let wtRecorded = null;   // result saved for the current item (true/false), null = not yet
 let wtSelf     = false;  // graded with the Correct / Wrong buttons
+let wtMode     = load('n400_wtmode', 'sentences');   // 'sentences' | 'words'
+let wtMissedOnly = false;
+const WT_NOUN = {sentences:['sentence','Sentence','sentences'], words:['word','Word','words']};
 
-function startWritten(onlyMissed){
-  const missed = onlyMissed===true ? writtenMissed() : [];
-  wtList  = shuffle(missed.length ? missed : [...WRITING]);
-  wtIdx   = 0;
-  wtShown = false;
+// Called from the home card (no args) or from My Progress (onlyMissed=true, mode)
+function startWritten(onlyMissed, mode){
+  if(mode==='sentences' || mode==='words') wtMode = mode;
+  wtMissedOnly = onlyMissed===true;
   show('written');
+  buildWtList();
+}
+
+function setWtMode(mode){ wtMode = mode; store('n400_wtmode', mode); buildWtList(); }
+function setWtMissed(on){ wtMissedOnly = on; buildWtList(); }
+
+function buildWtList(){
+  const [one,,many] = WT_NOUN[wtMode];
+  const missed = writtenMissed(wtMode);
+  const note = document.getElementById('wt-note');
+  note.classList.remove('show');
+  if(wtMissedOnly && !missed.length){
+    wtMissedOnly = false;
+    note.textContent = `No missed ${many} right now 🎉 — practicing all ${many}. Every ${one} you get wrong shows up under ❌ Missed.`;
+    note.classList.add('show');
+  }
+  wtList = shuffle(wtMissedOnly ? missed : [...wtItems(wtMode)]);
+  wtIdx  = 0;
+  updateWtControls();
   renderWritten();
+  window.scrollTo({top:0});
+}
+
+function updateWtControls(){
+  document.getElementById('wt-mode-sentences').classList.toggle('on', wtMode==='sentences');
+  document.getElementById('wt-mode-words').classList.toggle('on', wtMode==='words');
+  document.getElementById('wt-mode-sentences').textContent = `✍️ Sentences (${WRITING.length})`;
+  document.getElementById('wt-mode-words').textContent     = `🔤 Words (${WORDS.length})`;
+  document.getElementById('wt-filter-all').classList.toggle('on', !wtMissedOnly);
+  document.getElementById('wt-filter-missed').classList.toggle('on', wtMissedOnly);
+  document.getElementById('wt-filter-all').textContent    = `All ${WT_NOUN[wtMode][2]}`;
+  document.getElementById('wt-filter-missed').textContent = `❌ Missed (${writtenMissed(wtMode).length})`;
 }
 
 function renderWritten(){
   const item = wtList[wtIdx];
+  const isWord = wtMode==='words';
+  const [, One] = WT_NOUN[wtMode];
   wtShown    = false;
   const pct  = Math.round((wtIdx+1)/wtList.length*100);
-  document.getElementById('wt-counter').textContent = `Sentence ${wtIdx+1} of ${wtList.length}`;
-  document.getElementById('wt-cat').textContent     = item.cat;
+  document.getElementById('wt-counter').textContent = `${One} ${wtIdx+1} of ${wtList.length}${wtMissedOnly?' · missed':''}`;
+  const offList = isWord ? [] : offListWords(item.s);
+  document.getElementById('wt-cat').textContent     = isWord ? `${item.cat} · 📘 Official word list`
+    : item.cat + (offList.length ? ' · ➕ Extra practice' : ' · 📘 Official words only');
   document.getElementById('wt-bar').style.width     = pct+'%';
+  document.getElementById('wt-hint').innerHTML      = `🔊 Tap <strong>Hear ${One}</strong> to listen, then type it below — or write it on paper`;
+  document.getElementById('wt-speak-btn').textContent = `🔊 Hear ${One}`;
+  document.getElementById('wt-next-btn').textContent  = `Next ${One} →`;
+  document.getElementById('wt-input').rows = isWord ? 1 : 3;
   const sentEl = document.getElementById('wt-sentence');
-  sentEl.textContent = item.s;
+  sentEl.classList.toggle('word', isWord);
+  sentEl.innerHTML = capsHtml(item.s)
+    + (isWord
+        ? (/[A-Z]/.test(item.s) ? `<div class="wt-caps-note">Starts with a <u class="cap">capital letter</u> — always, even in the middle of a sentence.</div>`
+                                : `<div class="wt-caps-note">All lowercase — only capitalize it at the start of a sentence.</div>`)
+        : `<div class="wt-caps-note">Capital letters are <u class="cap">underlined</u> — check each one on your paper. No abbreviations (write “United States”, not “US”).</div>`)
+    + (offList.length ? `<div class="wt-caps-note">➕ Not on the official USCIS word list: ${offList.map(esc).join(', ')} — the officer won’t use these words.</div>` : '');
   sentEl.classList.remove('visible');
   document.getElementById('wt-hint').style.display = '';
   const showBtn = document.getElementById('wt-show-btn');
@@ -1305,19 +1433,20 @@ function renderWritten(){
   ['wt-self-ok','wt-self-bad'].forEach(id=>{ const b=document.getElementById(id); b.disabled=false; b.classList.remove('chosen'); });
 }
 
-// Self-grade after writing the sentence on paper
+// Self-grade after writing on paper
 function selfGradeWritten(pass){
   if(wtSelf) return;
   wtSelf = true;
   const item = wtList[wtIdx];
   if(!wtShown) toggleShowSentence();
-  recordWritten(item.s, pass, wtRecorded);   // overrides a typed "Check Answer" result, if any
+  recordWritten(item.s, pass, wtRecorded, wtMode);   // overrides a typed "Check Answer" result, if any
   const typedChecked = wtRecorded!==null;
   wtRecorded = pass;
+  updateWtControls();
   document.getElementById(pass?'wt-self-ok':'wt-self-bad').classList.add('chosen');
   ['wt-self-ok','wt-self-bad'].forEach(id=>document.getElementById(id).disabled=true);
   const v = document.getElementById('wt-verdict');
-  v.textContent = pass ? '✓ You marked it correct' : '✗ You marked it wrong — it goes to "Redo missed sentences"';
+  v.textContent = pass ? '✓ You marked it correct' : `✗ You marked it wrong — it's saved under ❌ Missed`;
   v.className   = 'wt-verdict '+(pass?'pass':'fail');
   if(!typedChecked){
     document.getElementById('wt-words-lbl').style.display = 'none';
@@ -1357,11 +1486,34 @@ function toggleShowSentence(){
 
 // ── Answer checking ──
 const MINOR = new Set(['the','a','an','in','is','was','are','of','to','and','be','for','on','at','by','or']);
-const NUMMAP = {'1':'one','2':'two','3':'three','4':'four','5':'five','6':'six','7':'seven',
-                '8':'eight','9':'nine','10':'ten','13':'thirteen','18':'eighteen',
-                '50':'fifty','100':'one','onehundred':'onehundred'};
+// Digits are accepted for numbers (USCIS list: "fifty/50", "one hundred/100")
+const NUMWORDS = {'1':'one','2':'two','3':'three','4':'four','5':'five','6':'six','7':'seven',
+                  '8':'eight','9':'nine','10':'ten','13':'thirteen','18':'eighteen',
+                  '50':'fifty','100':'one hundred'};
 
 function norm(w){ return w.toLowerCase().replace(/[^a-z0-9]/g,''); }
+function bare(w){ return w.replace(/[^A-Za-z0-9]/g,''); }   // keeps capital letters
+function tokens(text){
+  const out = [];
+  (text.match(/[\w'’.-]+/g) || []).forEach(t=>{
+    const d = t.replace(/[.]+$/,'');
+    if(/^\d+$/.test(d) && NUMWORDS[d]) out.push(...NUMWORDS[d].split(' '));
+    else if(bare(t)) out.push(t);
+  });
+  return out;
+}
+
+// Official USCIS writing vocabulary (2008 test, M-1178 / writing_vocab rev. 07/14), as single words
+const OFFICIAL_WORDS = new Set(('adams lincoln washington american indians capital citizens civil war congress ' +
+  'father of our country flag free freedom speech president right senators state states white house ' +
+  'alaska california canada delaware mexico new york city united dc february may june july september ' +
+  'october november presidents day memorial independence labor columbus thanksgiving can come elect have ' +
+  'has is was be lives lived meets pay vote want and during for here in on the to we blue dollar bill ' +
+  'fifty first largest most north one hundred people red second south taxes white').split(' '));
+function offListWords(s){ return [...new Set(tokens(s).map(norm).filter(w=>!OFFICIAL_WORDS.has(w)))]; }
+
+// Show the sentence with its capital letters underlined (for checking paper answers)
+function capsHtml(s){ return esc(s).replace(/[A-Z]/g, '<u class="cap">$&</u>'); }
 
 function lev(a,b){
   if(a===b) return 0;
@@ -1377,10 +1529,7 @@ function lev(a,b){
 function wordMatch(exp, typed){
   const e=norm(exp), t=norm(typed);
   if(!e||!t) return null;
-  if(e===t) return 'ok';
-  // Number equivalents
-  const en=NUMMAP[e]||e, tn=NUMMAP[t]||t;
-  if(en===tn) return 'ok';
+  if(e===t) return bare(exp)===bare(typed) ? 'ok' : 'caps';   // same word, different capital letters
   // Fuzzy: 1 char error for words ≥4 letters, 2 errors for words ≥7
   const dist=lev(e,t);
   if(e.length>=7 && dist<=2) return 'typo';
@@ -1394,34 +1543,51 @@ function checkWritten(){
   if(!typed){ document.getElementById('wt-input').focus(); return; }
 
   // Tokenise
-  const expTokens   = item.s.match(/[\w''.-]+/g) || [];
-  const typedTokens = (typed.match(/[\w''.-]+/g) || []).slice();
+  const expTokens   = tokens(item.s);
+  const typedTokens = tokens(typed);
 
-  // Greedy alignment: consume typed tokens as we walk expected
+  // Greedy alignment: consume typed tokens as we walk expected.
+  // Prefer an exact match, then same word with different capitals, then a small typo.
+  const RANK = {ok:3, caps:2, typo:1};
   const results = expTokens.map(expW => {
     let best=null, bestScore=null, bestIdx=-1;
     for(let i=0;i<typedTokens.length;i++){
       const sc = wordMatch(expW, typedTokens[i]);
-      if(sc==='ok')  { best=typedTokens[i]; bestScore='ok';   bestIdx=i; break; }
-      if(sc==='typo' && bestScore!=='ok'){ best=typedTokens[i]; bestScore='typo'; bestIdx=i; }
+      if(sc && (!bestScore || RANK[sc]>RANK[bestScore])){ best=typedTokens[i]; bestScore=sc; bestIdx=i; }
+      if(sc==='ok') break;
     }
     if(bestIdx>=0) typedTokens.splice(bestIdx,1);
     return { exp:expW, got:best, status:bestScore||'wrong', minor:MINOR.has(norm(expW)) };
   });
+  const isWord = wtMode==='words';
+  // Single lowercase words ("the", "taxes") may be typed with a capital — that's fine on its own
+  if(isWord) results.forEach(r=>{ if(r.status==='caps' && /^[a-z]/.test(r.exp)) r.status='ok'; });
 
   // Score
   const keyWrong   = results.filter(r=>r.status==='wrong'&&!r.minor).length;
   const minorWrong = results.filter(r=>r.status==='wrong'&&r.minor).length;
   const typos      = results.filter(r=>r.status==='typo').length;
+  const capsWrong  = results.filter(r=>r.status==='caps');
   const score      = keyWrong + Math.floor(minorWrong/2);
+  // word as written, minus sentence punctuation (keeps the dots in "D.C.")
+  const shown = w => /\.[A-Za-z]\.$/.test(w) ? w : w.replace(/[.,]+$/,'');
+  let capsNote = capsWrong.length
+    ? ` Capital letters: write ${capsWrong.map(r=>`“${shown(r.exp)}”`).join(', ')} (you wrote ${capsWrong.map(r=>`“${shown(r.got)}”`).join(', ')}).`
+    : '';
+  // USCIS: "An applicant must not abbreviate any dictated word"
+  const abbrev = tokens(typed).find(t=>/^(u\.?s\.?a?\.?|pres\.?|gov\.?|sen\.?|nyc|ny)$/i.test(t) && !/\b(us)\b/.test(item.s.toLowerCase()));
+  if(abbrev) capsNote += ` Don’t abbreviate (“${shown(abbrev)}”): USCIS requires every dictated word written out in full, e.g. “United States”.`;
+  if(!isWord && /\.$/.test(item.s) && !/[.!]$/.test(typed)) capsNote += ' Tip: end the sentence with a period.';
 
   let verdict, cls, rule;
-  if(score===0 && typos===0){
+  if(score===0 && typos===0 && !capsWrong.length){
     verdict='✓ PASS — Perfect!'; cls='pass';
-    rule='Every word matches exactly.';
+    rule='Every word and every capital letter matches exactly.'+capsNote;
   } else if(score===0){
-    verdict='✓ PASS — Minor spelling, acceptable'; cls='pass';
-    rule='USCIS allows minor spelling errors as long as the sentence is still understandable.';
+    verdict = typos && capsWrong.length ? '✓ PASS — fix spelling & capital letters'
+            : typos ? '✓ PASS — Minor spelling, acceptable' : '✓ PASS — but fix your capital letters';
+    cls='pass';
+    rule='USCIS won’t fail you for spelling, capital-letter or punctuation mistakes if the meaning is clear — but write it correctly to be safe.'+capsNote;
   } else if(score===1){
     verdict='⚠ BORDERLINE — May pass in real test'; cls='borderline';
     rule='One error may be forgiven if the officer can still understand your sentence. Practice until you get it perfect.';
@@ -1429,17 +1595,34 @@ function checkWritten(){
     verdict='✗ NEEDS WORK — Too many errors'; cls='fail';
     rule=`${keyWrong} key word(s) are missing or wrong. The officer may not understand your sentence.`;
   }
+  if(score>0) rule += capsNote;
+  // Words mode is spelling practice: the word must be spelled exactly (capitals are only a warning)
+  if(isWord){
+    const wrongAny = results.some(r=>r.status==='wrong');
+    if(wrongAny){
+      verdict='✗ Wrong — practice this word'; cls='fail';
+      rule='Look at the correct spelling above, then write it 3 times on paper.'+capsNote;
+    } else if(typos){
+      verdict='⚠ Almost — check the spelling'; cls='borderline';
+      rule='One or two letters are off. Saved under ❌ Missed so you can practice it again.'+capsNote;
+    } else if(capsWrong.length){
+      verdict='⚠ Almost — capital letter'; cls='borderline';
+      rule='Spelled right, but this word always starts with a capital letter. Saved under ❌ Missed so you can practice it.'+capsNote;
+    }
+  }
 
   // Word chips
   const chips = results.map(r=>{
-    if(r.status==='ok')    return `<span class="wt-word ok">${r.exp}</span>`;
-    if(r.status==='typo')  return `<span class="wt-word typo" title='you wrote: ${r.got}'>${r.exp} <small>≈</small></span>`;
-    return `<span class="wt-word wrong ${r.minor?'':'wt-missing'}">${r.exp}</span>`;
+    if(r.status==='ok')    return `<span class="wt-word ok">${esc(r.exp)}</span>`;
+    if(r.status==='caps')  return `<span class="wt-word caps" title="you wrote: ${esc(r.got)}">${esc(r.exp)} <small>Aa</small></span>`;
+    if(r.status==='typo')  return `<span class="wt-word typo" title="you wrote: ${esc(r.got)}">${esc(r.exp)} <small>≈</small></span>`;
+    return `<span class="wt-word wrong ${r.minor?'':'wt-missing'}">${esc(r.exp)}</span>`;
   }).join('');
 
   if(!wtSelf){   // your own Correct / Wrong grade takes priority over the typed check
-    recordWritten(item.s, cls==='pass', wtRecorded);
+    recordWritten(item.s, cls==='pass', wtRecorded, wtMode);
     wtRecorded = cls==='pass';
+    updateWtControls();
   }
   document.getElementById('wt-words-lbl').style.display = '';
   document.getElementById('wt-verdict').textContent = verdict;
@@ -1528,26 +1711,32 @@ function showProgress(){
     : `<p class="pg-empty">None right now. Questions you miss in Simulate Test appear here until you get them right twice in a row.</p>`;
   html += `</div>`;
 
-  // Written test
-  const wTried  = WRITING.filter(x=>wstats[x.s]);
-  const wPassed = wTried.filter(x=>{ const w=wstats[x.s]; return w.recent[w.recent.length-1]===1; }).length;
-  const missed  = writtenMissed();
-  const tries   = wTried.reduce((a,x)=>a+wstats[x.s].tries,0);
-  const passes  = wTried.reduce((a,x)=>a+wstats[x.s].pass,0);
-  html += `<div class="pg-card"><h3>✍️ Writing practice (${WRITING.length} sentences)</h3>`;
-  if(wTried.length){
-    html += `<div class="stats-row" style="margin-bottom:10px">
-        <div class="stat-box"><div class="stat-num">${wTried.length}</div><div class="stat-lbl">Tried</div></div>
-        <div class="stat-box"><div class="stat-num">${wPassed}</div><div class="stat-lbl">Passing</div></div>
-        <div class="stat-box"><div class="stat-num">${tries?Math.round(passes/tries*100):0}%</div><div class="stat-lbl">Pass rate</div></div>
-        <div class="stat-box"><div class="stat-num">${missed.length}</div><div class="stat-lbl">To redo</div></div>
-      </div>`;
-    html += missed.slice(0,10).map(x=>`<div class="pg-row"><span>${esc(x.s)}</span><span class="muted">${wstats[x.s].pass}/${wstats[x.s].tries}</span></div>`).join('');
-    if(missed.length) html += `<div class="pg-btns"><button class="btn btn-navy" style="background:#0d9488" onclick="startWritten(true)">Redo missed sentences →</button></div>`;
-  } else {
-    html += `<p class="pg-empty">No sentences checked yet. Every sentence you check in Written Test is recorded here.</p>`;
-  }
-  html += `</div>`;
+  // Written test — sentences and words, tracked separately
+  [['sentences','✍️ Writing practice — sentences'],['words','🔤 Writing practice — words']].forEach(([mode,title])=>{
+    const all    = wtStore(mode), items = wtItems(mode), noun = WT_NOUN[mode][2];
+    const tried  = items.filter(x=>all[x.s]);
+    const passing= tried.filter(x=>{ const w=all[x.s]; return w.recent[w.recent.length-1]===1; }).length;
+    const missed = writtenMissed(mode);
+    const tries  = tried.reduce((a,x)=>a+all[x.s].tries,0);
+    const passes = tried.reduce((a,x)=>a+all[x.s].pass,0);
+    html += `<div class="pg-card"><h3>${title} (${items.length})</h3>`;
+    if(tried.length){
+      html += `<div class="stats-row" style="margin-bottom:10px">
+          <div class="stat-box"><div class="stat-num">${tried.length}</div><div class="stat-lbl">Tried</div></div>
+          <div class="stat-box"><div class="stat-num">${passing}</div><div class="stat-lbl">Passing</div></div>
+          <div class="stat-box"><div class="stat-num">${tries?Math.round(passes/tries*100):0}%</div><div class="stat-lbl">Pass rate</div></div>
+          <div class="stat-box"><div class="stat-num">${missed.length}</div><div class="stat-lbl">Missed</div></div>
+        </div>`;
+      html += missed.length ? `<div class="wt-lbl">❌ Missed ${noun} — last try was wrong</div>` : '';
+      html += missed.slice(0,15).map(x=>`<div class="pg-row"><span>${esc(x.s)}</span><span class="muted">${all[x.s].pass}/${all[x.s].tries} right</span></div>`).join('');
+      if(missed.length>15) html += `<p class="pg-empty" style="margin-top:6px">…and ${missed.length-15} more</p>`;
+      if(missed.length) html += `<div class="pg-btns"><button class="btn btn-navy" style="background:#0d9488" onclick="startWritten(true,'${mode}')">Practice missed ${noun} →</button></div>`;
+      else html += `<p class="pg-empty">No missed ${noun} right now 🎉</p>`;
+    } else {
+      html += `<p class="pg-empty">No ${noun} checked yet. Every ${WT_NOUN[mode][0]} you check or grade in Written Test is recorded here.</p>`;
+    }
+    html += `</div>`;
+  });
 
   // Backup
   html += `<div class="pg-card"><h3>💾 Backup</h3>
@@ -1569,7 +1758,7 @@ function trainWeak(){
   setFilter(document.getElementById('chip-weak'));
 }
 
-const BACKUP_KEYS = ['n400_stats','n400_starred','n400_qstats','n400_history','n400_written'];
+const BACKUP_KEYS = ['n400_stats','n400_starred','n400_qstats','n400_history','n400_written','n400_wordstats','n400_wtmode','n400_hard'];
 function exportProgress(){
   const data = {app:'n400-prep', version:1, exported:new Date().toISOString(), data:{}};
   BACKUP_KEYS.forEach(k=>{ const v=localStorage.getItem(k); if(v!==null) data.data[k]=JSON.parse(v); });
